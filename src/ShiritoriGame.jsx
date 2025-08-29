@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import PlayerCard from "./PlayerCard";
-import TimerCard from "./TimerCard";
-import WordHistory from "./WordHistory";
-import { normalize, lastLetter, LETTERS_RE, validateWithDictionaryAPI } from "../utils/validators";
-import GameRules from "./GameRules";
+import PlayerCard from "./components/PlayerCard";
+import TimerCard from "./components/TimerCard";
+import WordHistory from "./components/WordHistory";
+import { normalize, lastLetter, LETTERS_RE, validateWithDictionaryAPI } from "./utils/validators";
+import GameRules from "./components/GameRules";
 
 const TURN_TIME = 15; 
 const MIN_LENGTH = 4;
@@ -20,6 +20,7 @@ export default function ShiritoriGame() {
   const [timer, setTimer] = useState(TURN_TIME);
   const [input, setInput] = useState("");
   const [gameStarted, setGameStarted] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(""); // inline error
   const timerRef = useRef(null);
 
   const requiredStart = wordHistory.length
@@ -42,7 +43,7 @@ export default function ShiritoriGame() {
 
   const handleTimeout = () => {
     clearInterval(timerRef.current);
-    toast.error(`${players[currentPlayer].name} ran out of time! -1 point`);
+    setErrorMessage(`${players[currentPlayer].name} ran out of time! -1 point`);
     updateScore(-1);
     switchTurn();
   };
@@ -51,6 +52,7 @@ export default function ShiritoriGame() {
     setCurrentPlayer((prev) => (prev + 1) % players.length);
     setTimer(TURN_TIME);
     setInput("");
+    setErrorMessage(""); // clear previous error
   };
 
   const updateScore = (delta) => {
@@ -63,24 +65,25 @@ export default function ShiritoriGame() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage(""); // reset previous error
     const word = normalize(input);
 
     if (word.length < MIN_LENGTH || !LETTERS_RE.test(word)) {
-      toast.error(`Invalid word! Use ≥${MIN_LENGTH} letters (A–Z).`);
+      setErrorMessage(`Invalid word! Use ≥${MIN_LENGTH} letters (A–Z).`);
       updateScore(-1);
       switchTurn();
       return;
     }
 
     if (wordHistory.includes(word)) {
-      toast.warning("Word already used!");
+      setErrorMessage("Word already used!");
       updateScore(-1);
       switchTurn();
       return;
     }
 
     if (requiredStart && word[0] !== requiredStart) {
-      toast.error(`Word must start with "${requiredStart.toUpperCase()}"`);
+      setErrorMessage(`Word must start with "${requiredStart.toUpperCase()}"`);
       updateScore(-1);
       switchTurn();
       return;
@@ -88,7 +91,7 @@ export default function ShiritoriGame() {
 
     const isValid = await validateWithDictionaryAPI(word);
     if (!isValid) {
-      toast.error("Word not found in dictionary!");
+      setErrorMessage("Word not found in dictionary!");
       updateScore(-1);
       switchTurn();
       return;
@@ -104,6 +107,7 @@ export default function ShiritoriGame() {
   const startGame = () => {
     setGameStarted(true);
     setTimer(TURN_TIME);
+    setErrorMessage("");
     toast.info("Game Started!");
   };
 
@@ -118,6 +122,7 @@ export default function ShiritoriGame() {
     setTimer(TURN_TIME);
     setInput("");
     setGameStarted(false);
+    setErrorMessage("");
     toast.info("Game Reset!");
   };
 
@@ -147,20 +152,23 @@ export default function ShiritoriGame() {
             />
           </div>
 
-          <form onSubmit={handleSubmit} className="flex justify-center gap-2 mt-5">
-            <input
-              type="text"
-              className="border rounded px-3 py-2 w-64"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Enter your word..."
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
-            >
-              Submit
-            </button>
+          <form onSubmit={handleSubmit} className="flex flex-col items-center gap-2 mt-5">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                className="border rounded px-3 py-2 w-64"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Enter your word..."
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
+              >
+                Submit
+              </button>
+            </div>
+            {errorMessage && <p className="text-red-600 mt-1">{errorMessage}</p>}
           </form>
 
           <div className="flex justify-center mt-3">
